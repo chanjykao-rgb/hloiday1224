@@ -1,0 +1,10 @@
+{
+  "name": "leave-policy-rag",
+  "version": "2.0.0",
+  "private": true,
+  "description": "請假與加班制度問答機器人（Vercel + Neon）",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

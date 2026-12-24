@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>請假與加班問答｜晴川科技</title>
+<style>
+:root{
+  --bg:#e9edf1; --surface:#ffffff; --ink:#14202b; --muted:#5d6b77; --line:#d3dbe2;
+  --accent:#1c3d5a; --accent-ink:#ffffff; --mark:#8a4f0c; --mark-bg:#fbf0dd; --mark-line:#e6c48c;
+  --err:#a8261f; --chip:#eef2f6;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10171d;--surface:#18222b;--ink:#e6ecf1;--muted:#93a3b0;--line:#2a3743;
+    --accent:#7fb2dc;--accent-ink:#0c1620;--mark:#f0c27a;--mark-bg:#2d2415;--mark-line:#6b5226;--err:#f08a82;--chip:#202c37}
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px}
+header .in{max-width:780px;margin:0 auto}
+h1{font-size:18px;margin:0}
+header p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+#chat{flex:1;overflow-y:auto;padding:22px 16px}
+.col{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.hello strong{display:block;font-size:20px;margin-bottom:4px}
+.hello{color:var(--muted)}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ex button{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px 14px;cursor:pointer;font-size:14px}
+.ex button:hover{border-color:var(--accent)}
+.user{align-self:flex-end;background:var(--accent);color:var(--accent-ink);padding:9px 15px;border-radius:14px 14px 2px 14px;max-width:85%;white-space:pre-wrap;word-break:break-word}
+.bot{background:var(--surface);border:1px solid var(--line);border-radius:2px 14px 14px 14px;padding:6px 18px 14px}
+.bot.pending{color:var(--muted);padding:14px 18px}
+.sec{margin-top:12px}
+.sh{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.sb{white-space:pre-wrap;word-break:break-word}
+.sec.main .sb{font-size:17px;font-weight:600}
+.sec.diff{background:var(--mark-bg);border:1px solid var(--mark-line);border-radius:8px;padding:10px 14px}
+.sec.diff .sh{color:var(--mark)}
+.sec.basis .sb{font-size:13.5px;color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);margin-top:10px}
+.err{color:var(--err)}
+.docs{font-size:12.5px;color:var(--muted);text-align:center;padding:0 16px 8px}
+form{background:var(--surface);border-top:1px solid var(--line);padding:12px 16px 16px}
+form .in{max-width:780px;margin:0 auto;display:flex;gap:10px}
+textarea{flex:1;resize:none;height:48px;max-height:140px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+form button{padding:0 24px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+form button:disabled{opacity:.5;cursor:default}
+.gate{max-width:380px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
+.gate input{width:100%;margin:10px 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.gate button{padding:9px 18px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>請假與加班問答</h1>
+  <p>依公司現行辦法回答，並提醒與舊版文件的差異。</p>
+</div></header>
+
+<div id="gate" class="gate" hidden>
+  <strong>請輸入存取碼</strong>
+  <input type="password" id="code" autocomplete="off" placeholder="向人資部索取">
+  <button type="button" id="codeBtn">進入</button>
+  <p class="err" id="codeErr"></p>
+</div>
+
+<div id="chat">
+  <div class="col" id="col">
+    <div class="hello" id="hello"><strong>有什麼想問的？</strong>例如特休、補休、病假、加班費怎麼算。
+      <div class="ex" id="ex"></div>
+    </div>
+  </div>
+</div>
+<div class="docs" id="docs"></div>
+<form id="f"><div class="in">
+  <textarea id="q" rows="1" maxlength="500" placeholder="輸入問題，Enter 送出，Shift+Enter 換行"></textarea>
+  <button id="send" type="submit">送出</button>
+</div></form>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const CK = 'leave-rag.employeeCode';
+const code = () => localStorage.getItem(CK) || '';
+const hdr = () => ({ 'Content-Type': 'application/json', 'x-employee-code': code() });
+const AUTH = { regulation: '正式規章', support: '輔助說明', other: '其他' };
+
+['特休沒休完可以遞延嗎？', '補休要在多久內用完？', '事假要提前多久申請？', '加班費怎麼算？', '家庭照顧假有幾天？'].forEach((t) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+  b.onclick = () => { $('#q').value = t; $('#f').requestSubmit(); };
+  $('#ex').append(b);
+});
+
+function showGate(msg) { $('#gate').hidden = false; $('#chat').hidden = true; $('#f').hidden = true; $('#codeErr').textContent = msg || ''; }
+async function loadDocs() {
+  try {
+    const r = await fetch('/api/docs', { headers: hdr() });
+    const j = await r.json();
+    if (r.status === 401) return showGate(code() ? '存取碼不正確' : '');
+    $('#gate').hidden = true; $('#chat').hidden = false; $('#f').hidden = false;
+    if (!r.ok) { $('#docs').textContent = j.error || ''; return; }
+    $('#docs').textContent = j.docs.length ? '參考文件：' + j.docs.map((d) => `${d.name.replace(/\.pdf$/i, '')}（${AUTH[d.authority] || '其他'}）`).join('、') : '知識庫尚未上線文件，請聯絡管理員。';
+  } catch { $('#docs').textContent = '無法連線，請稍後再試。'; }
+}
+$('#codeBtn').onclick = () => { localStorage.setItem(CK, $('#code').value.trim()); loadDocs(); };
+$('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('#codeBtn').click(); });
+
+function div(cls, text) { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = text; return d; }
+function addUser(t) { $('#hello')?.remove(); $('#col').append(div('user', t)); scrollEnd(); }
+function scrollEnd() { $('#chat').scrollTop = 1e9; }
+
+function renderAnswer(box, text) {
+  const parts = text.split(/(?=【[^】]+】)/).filter((s) => s.trim());
+  for (const part of parts) {
+    const m = part.match(/^【([^】]+)】\s*([\s\S]*)$/);
+    if (!m) { box.append(div('sec', part.trim())); continue; }
+    const t = m[1];
+    const sec = div('sec' + (t.includes('差異') ? ' diff' : t.includes('結論') ? ' main' : t.includes('依據') ? ' basis' : ''));
+    sec.append(div('sh', t), div('sb', m[2].trim()));
+    box.append(sec);
+  }
+}
+
+async function ask(q) {
+  addUser(q);
+  const bot = div('bot pending', '查詢中…'); $('#col').append(bot); scrollEnd();
+  $('#send').disabled = true;
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: hdr(), body: JSON.stringify({ question: q }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { showGate('存取碼不正確'); return; }
+    bot.className = 'bot'; bot.textContent = '';
+    if (!r.ok) { bot.append(div('sec err', j.error || '發生錯誤，請稍後再試。')); return; }
+    renderAnswer(bot, j.answer);
+    bot.append(div('note', '回答僅供參考，重要事項請與人資部確認。'));
+  } catch { bot.className = 'bot'; bot.textContent = ''; bot.append(div('sec err', '無法連線，請檢查網路後再試。')); }
+  finally { $('#send').disabled = false; scrollEnd(); }
+}
+
+const qEl = $('#q');
+$('#f').onsubmit = (e) => { e.preventDefault(); const q = qEl.value.trim(); if (!q) return; qEl.value = ''; qEl.style.height = ''; ask(q); };
+qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#f').requestSubmit(); } });
+qEl.addEventListener('input', () => { qEl.style.height = '48px'; qEl.style.height = Math.min(qEl.scrollHeight, 140) + 'px'; });
+loadDocs();
+</script>
+</body>
+</html>
