@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理端｜請假條例問答機器人</title>
+<style>
+:root{
+  --bg:#e9edf1; --surface:#ffffff; --ink:#14202b; --muted:#5d6b77; --line:#d3dbe2;
+  --accent:#1c3d5a; --accent-ink:#ffffff; --mark:#a8620f; --mark-bg:#fbf0dd;
+  --err:#a8261f; --ok:#1f6b4a; --chip:#eef2f6; --user:#1c3d5a;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#10171d; --surface:#18222b; --ink:#e6ecf1; --muted:#93a3b0; --line:#2a3743;
+    --accent:#7fb2dc; --accent-ink:#0c1620; --mark:#e8b261; --mark-bg:#2d2415;
+    --err:#f08a82; --ok:#6fd0a0; --chip:#202c37; --user:#7fb2dc;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:340px 1fr;height:100vh;height:100dvh}
+aside{background:var(--surface);border-right:1px solid var(--line);overflow-y:auto;padding:20px}
+main{display:flex;flex-direction:column;min-width:0;height:100%}
+h1{font-size:19px;margin:0 0 2px;letter-spacing:.02em}
+.sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+h2{font-size:14px;margin:22px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+h2:first-of-type{border-top:0;padding-top:0}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px}
+input[type=password],input[type=text],input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);padding:7px 12px;border-radius:6px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.status{font-size:12.5px;margin:8px 0 0;min-height:1.2em}
+.status.err{color:var(--err)} .status.ok{color:var(--ok)}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:8px;padding:16px;text-align:center;color:var(--muted);cursor:pointer;margin-top:6px}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--ink)}
+.drop input{display:none}
+.doc{border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-top:8px;font-size:13px}
+.doc .name{font-weight:600;word-break:break-all}
+.doc .meta{color:var(--muted);font-size:12px;margin:2px 0 6px}
+.doc .row{gap:6px}
+.doc select{padding:4px 6px;font-size:12.5px}
+.doc button{flex:0 0 auto;padding:4px 9px;font-size:12.5px}
+.topbar{padding:12px 24px;border-bottom:1px solid var(--line);background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+.topbar a{color:var(--accent)}
+#chat{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:18px}
+.empty{margin:auto;max-width:440px;color:var(--muted);text-align:center}
+.empty strong{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.msg{max-width:760px;width:100%;align-self:center}
+.msg.user .bubble{background:var(--user);color:var(--accent-ink);margin-left:auto;width:fit-content;max-width:85%;padding:9px 14px;border-radius:12px 12px 2px 12px}
+.msg.bot .bubble{background:var(--surface);border:1px solid var(--line);padding:14px 16px;border-radius:2px 12px 12px 12px;white-space:pre-wrap;word-break:break-word}
+.msg.bot.pending .bubble{color:var(--muted)}
+.srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:5px;padding:2px 8px;font-size:12px;color:var(--muted)}
+.chip.reg{border-color:var(--accent);color:var(--ink)}
+.note{margin-top:8px;font-size:12.5px;color:var(--muted)}
+.note.warn{color:var(--mark);background:var(--mark-bg);padding:6px 10px;border-radius:6px}
+form{display:flex;gap:10px;padding:14px 24px 20px;border-top:1px solid var(--line);background:var(--surface)}
+textarea{flex:1;resize:none;height:48px;max-height:140px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+form button{padding:0 22px}
+@media(max-width:820px){
+  .app{grid-template-columns:1fr;height:auto}
+  aside{border-right:0;border-bottom:1px solid var(--line)}
+  main{height:90vh}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>管理端：知識庫與測試</h1>
+  <p class="sub">金鑰與本機文件只存在這個瀏覽器；按「發佈」後，員工才查得到。</p>
+
+  <h2>API 金鑰</h2>
+  <label for="openaiKey">OpenAI API Key</label>
+  <input type="password" id="openaiKey" autocomplete="off" placeholder="sk-...">
+  <label for="geminiKey">Gemini API Key（免費版）</label>
+  <input type="password" id="geminiKey" autocomplete="off" placeholder="AIza...">
+  <label for="primary">優先使用</label>
+  <select id="primary">
+    <option value="openai">OpenAI（失敗時改用 Gemini）</option>
+    <option value="gemini">Gemini（失敗時改用 OpenAI）</option>
+  </select>
+  <label for="openaiModel">OpenAI 對話模型</label>
+  <input type="text" id="openaiModel">
+  <label for="geminiModel">Gemini 對話模型</label>
+  <input type="text" id="geminiModel">
+  <label for="topK">每份文件引用幾段（兩份文件各取，才看得到新舊差異）</label>
+  <input type="number" id="topK" min="1" max="8">
+  <label for="adminToken">管理 Token（對應 Vercel 的 ADMIN_TOKEN，發佈與看紀錄必填）</label>
+  <input type="password" id="adminToken" autocomplete="off">
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="saveSettings" type="button">儲存設定</button>
+    <button id="clearKeys" type="button">清除金鑰</button>
+  </div>
+  <p class="status" id="settingsStatus"></p>
+
+  <h2>文件</h2>
+  <label class="drop" id="drop">
+    點此選擇 PDF，或拖曳到這裡
+    <input type="file" id="file" accept="application/pdf,.pdf" multiple>
+  </label>
+  <p class="hint">同檔名再上傳會取代舊版。PDF 只在瀏覽器內解析，不會傳到伺服器。</p>
+  <p class="status" id="uploadStatus"></p>
+  <div id="docs"></div>
+
+  <h2>發佈給員工</h2>
+  <p class="hint">把上方文件與向量送到資料庫，員工頁面才查得到。同檔名會整份取代舊版。</p>
+  <div class="row" style="margin-top:8px"><button class="primary" id="publish" type="button">發佈到員工知識庫</button><button id="refreshPub" type="button">重新整理</button></div>
+  <p class="status" id="pubStatus"></p>
+  <div id="published"></div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <span id="summary">尚未上傳文件</span>
+    <span><a href="/" target="_blank" rel="noopener">員工頁面</a>　<a href="/logs.html" target="_blank" rel="noopener">搜尋紀錄</a></span>
+  </div>
+  <div id="chat">
+    <div class="empty" id="empty"><strong>先上傳文件，再開始問</strong>在左邊填入金鑰、上傳請假與加班的 PDF，就可以問「特休沒休完可以遞延嗎？」這類問題。</div>
+  </div>
+  <form id="askForm">
+    <textarea id="q" placeholder="輸入問題，Enter 送出，Shift+Enter 換行" rows="1"></textarea>
+    <button class="primary" id="send" type="submit">送出</button>
+  </form>
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ---------- 設定（只存 localStorage） ---------- */
+const LS = 'leave-rag.settings';
+const DEFAULTS = { openaiKey:'', geminiKey:'', primary:'openai', openaiModel:'gpt-4o-mini', geminiModel:'gemini-2.5-flash', topK:3, adminToken:'' };
+const loadSettings = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(LS) || '{}') }; } catch { return { ...DEFAULTS }; } };
+function fillSettings() {
+  const s = loadSettings();
+  for (const k of Object.keys(DEFAULTS)) $('#' + k).value = s[k];
+}
+$('#saveSettings').onclick = () => {
+  const s = {};
+  for (const k of Object.keys(DEFAULTS)) s[k] = $('#' + k).value.trim();
+  s.topK = Math.max(1, Math.min(8, parseInt(s.topK) || 3));
+  localStorage.setItem(LS, JSON.stringify(s));
+  setStatus('#settingsStatus', '已儲存在這個瀏覽器。', 'ok');
+};
+$('#clearKeys').onclick = () => {
+  const s = loadSettings(); s.openaiKey = ''; s.geminiKey = ''; s.adminToken = '';
+  localStorage.setItem(LS, JSON.stringify(s)); fillSettings();
+  setStatus('#settingsStatus', '金鑰與 Token 已從瀏覽器移除。', 'ok');
+};
+function setStatus(sel, text, cls = '') { const el = $(sel); el.textContent = text; el.className = 'status ' + cls; }
+
+/* ---------- IndexedDB：文件與向量都存在瀏覽器 ---------- */
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('leave-rag', 1);
+  r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('docs', { keyPath: 'id' }); d.createObjectStore('chunks', { keyPath: 'id' }); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const tx = (store, mode, fn) => dbp.then((db) => new Promise((res, rej) => {
+  const t = db.transaction(store, mode); const out = fn(t.objectStore(store));
+  t.oncomplete = () => res(out && 'result' in out ? out.result : undefined); t.onerror = () => rej(t.error);
+}));
+const getAll = (store) => tx(store, 'readonly', (s) => s.getAll());
+const putMany = (store, items) => tx(store, 'readwrite', (s) => { items.forEach((i) => s.put(i)); });
+const delMany = (store, ids) => tx(store, 'readwrite', (s) => { ids.forEach((i) => s.delete(i)); });
+
+const state = { docs: [], chunks: [] };
+async function refresh() {
+  state.docs = (await getAll('docs')).sort((a, b) => a.addedAt - b.addedAt);
+  state.chunks = await getAll('chunks');
+  renderDocs();
+}
+
+/* ---------- PDF 解析與切段 ---------- */
+async function extractPdf(file) {
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    let t = ''; for (const it of c.items) t += it.str + (it.hasEOL ? '\n' : '');
+    pages.push(t);
+  }
+  return pages;
+}
+const CJK = '\\u3000-\\u303f\\u4e00-\\u9fff\\uff00-\\uffef';
+const joinLines = (s) => s.replace(/\s*\n\s*/g, ' ').replace(new RegExp(`([${CJK}])\\s+(?=[${CJK}])`, 'g'), '$1');
+function splitLong(s, max, ov) {
+  if (s.length <= max) return [s];
+  const r = []; let i = 0;
+  while (i < s.length) { r.push(s.slice(i, i + max)); if (i + max >= s.length) break; i += max - ov; }
+  return r;
+}
+// 依「第 N 條」「Q N」切段；其餘照長度切
+function chunkPages(pages) {
+  const out = [];
+  pages.forEach((txt, pi) => {
+    const segs = txt.split(/\n(?=\s*(?:第\s*\d+\s*條\s+[^\n]{1,25}(?:\n|$)|Q\s*\d+\s))/);
+    for (let seg of segs) {
+      seg = seg.trim(); if (!seg) continue;
+      const nl = seg.indexOf('\n');
+      const head = nl < 0 ? seg : seg.slice(0, nl);
+      const body = nl < 0 ? '' : joinLines(seg.slice(nl + 1));
+      const isHead = /^(第\s*\d+\s*條|Q\s*\d+)/.test(head);
+      const label = isHead ? head.slice(0, 40) : '文件標題';
+      const full = body ? head + '\n' + body : head;
+      for (const piece of splitLong(full, 500, 80)) out.push({ page: pi + 1, label, text: piece });
+    }
+  });
+  return out;
+}
+const guessAuthority = (name) => /辦法|規則|規章|條例|政策|守則/.test(name) ? 'regulation' : /FAQ|問答|說明|Q&A/i.test(name) ? 'support' : 'other';
+const AUTH = { regulation: '正式規章（衝突時優先）', support: '輔助說明', other: '其他' };
+
+/* ---------- 向量工具 ---------- */
+const norm = (v) => { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1; return Float32Array.from(v, (x) => x / s); };
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const embText = (c) => `${c.docName}\n${c.text}`;
+
+/* ---------- OpenAI / Gemini（瀏覽器直連，金鑰不經過我們的伺服器） ---------- */
+async function jfetch(url, opt, tries = 3) {
+  for (let a = 1; ; a++) {
+    const r = await fetch(url, opt);
+    if (r.ok) return r.json();
+    const body = await r.text();
+    const hard = /insufficient_quota|billing/i.test(body);
+    if (!hard && (r.status === 429 || r.status >= 500) && a < tries) { await sleep(1500 * a); continue; }
+    throw new Error(`HTTP ${r.status} ${body.slice(0, 260)}`);
+  }
+}
+const GEM = 'https://generativelanguage.googleapis.com/v1beta';
+const PROVIDERS = {
+  openai: {
+    name: 'OpenAI', batch: 64,
+    async embed(texts, s) {
+      const j = await jfetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.openaiKey },
+        body: JSON.stringify({ model: 'text-embedding-3-small', input: texts }) });
+      return j.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
+    },
+    async chat(system, user, s) {
+      const j = await jfetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.openaiKey },
+        body: JSON.stringify({ model: s.openaiModel, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+      return j.choices[0].message.content;
+    },
+    model: (s) => s.openaiModel,
+  },
+  gemini: {
+    name: 'Gemini', batch: 20,
+    async embed(texts, s, kind) {
+      const model = 'models/gemini-embedding-001';
+      const j = await jfetch(`${GEM}/${model}:batchEmbedContents`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey },
+        body: JSON.stringify({ requests: texts.map((t) => ({ model, content: { parts: [{ text: t }] },
+          taskType: kind === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT', outputDimensionality: 768 })) }) });
+      return j.embeddings.map((e) => e.values);
+    },
+    async chat(system, user, s) {
+      const j = await jfetch(`${GEM}/models/${encodeURIComponent(s.geminiModel)}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] }) });
+      const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+      if (!t) throw new Error('Gemini 沒有回傳內容 ' + JSON.stringify(j.promptFeedback || j.candidates?.[0]?.finishReason || ''));
+      return t;
+    },
+    model: (s) => s.geminiModel,
+  },
+};
+
+// 每個供應商各自一套向量（維度不同不能混用）；缺的才補
+async function ensureEmb(p, s, statusSel) {
+  const missing = state.chunks.filter((c) => !c.emb || !c.emb[p]);
+  const size = PROVIDERS[p].batch;
+  for (let i = 0; i < missing.length; i += size) {
+    const part = missing.slice(i, i + size);
+    if (statusSel) setStatus(statusSel, `${PROVIDERS[p].name} 建立向量 ${i}/${missing.length}…`);
+    const vecs = await PROVIDERS[p].embed(part.map(embText), s, 'doc');
+    part.forEach((c, k) => { c.emb = c.emb || {}; c.emb[p] = norm(vecs[k]); });
+    await putMany('chunks', part);
+  }
+}
+
+/* ---------- 上傳 ---------- */
+async function handleFiles(files) {
+  const s = loadSettings();
+  for (const file of files) {
+    if (!/\.pdf$/i.test(file.name)) { setStatus('#uploadStatus', `${file.name} 不是 PDF，已略過。`, 'err'); continue; }
+    try {
+      setStatus('#uploadStatus', `解析 ${file.name}…`);
+      const pages = await extractPdf(file);
+      const parts = chunkPages(pages);
+      if (!parts.length || parts.join('').length < 20) throw new Error('讀不到文字（可能是掃描檔，需要先做 OCR）');
+      const old = state.docs.find((d) => d.name === file.name);
+      if (old) await removeDoc(old.id, true);
+      const id = crypto.randomUUID();
+      await putMany('docs', [{ id, name: file.name, authority: guessAuthority(file.name), pages: pages.length, addedAt: Date.now() }]);
+      await putMany('chunks', parts.map((p, i) => ({ id: `${id}:${i}`, docId: id, docName: file.name, ...p, emb: {} })));
+      await refresh();
+      const warn = [];
+      for (const p of ['openai', 'gemini']) {
+        if (!s[p + 'Key']) continue;
+        try { await ensureEmb(p, s, '#uploadStatus'); } catch (e) { warn.push(`${PROVIDERS[p].name}：${e.message.slice(0, 120)}`); }
+      }
+      await refresh();
+      setStatus('#uploadStatus', warn.length ? `${file.name} 已加入，但向量建立有問題 — ${warn.join('；')}` : `${file.name} 已加入（${parts.length} 段）。`, warn.length ? 'err' : 'ok');
+    } catch (e) { setStatus('#uploadStatus', `${file.name} 失敗：${e.message}`, 'err'); }
+  }
+}
+async function removeDoc(id, silent) {
+  await delMany('chunks', state.chunks.filter((c) => c.docId === id).map((c) => c.id));
+  await delMany('docs', [id]);
+  if (!silent) await refresh();
+}
+function renderDocs() {
+  const box = $('#docs'); box.textContent = '';
+  for (const d of state.docs) {
+    const n = state.chunks.filter((c) => c.docId === d.id).length;
+    const el = document.createElement('div'); el.className = 'doc';
+    el.innerHTML = '<div class="name"></div><div class="meta"></div><div class="row"><select></select><button type="button">刪除</button></div>';
+    el.querySelector('.name').textContent = d.name;
+    el.querySelector('.meta').textContent = `${d.pages} 頁・${n} 段`;
+    const sel = el.querySelector('select');
+    for (const [v, t] of Object.entries(AUTH)) { const o = new Option(t, v); o.selected = v === d.authority; sel.add(o); }
+    sel.onchange = async () => { d.authority = sel.value; await putMany('docs', [d]); };
+    el.querySelector('button').onclick = () => { if (confirm(`刪除「${d.name}」？`)) removeDoc(d.id); };
+    box.append(el);
+  }
+  $('#summary').textContent = state.docs.length ? `已載入 ${state.docs.length} 份文件、${state.chunks.length} 段` : '尚未上傳文件';
+}
+$('#file').onchange = (e) => { handleFiles([...e.target.files]); e.target.value = ''; };
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => handleFiles([...e.dataTransfer.files]));
+
+/* ---------- 問答 ---------- */
+const SYSTEM = `你是「晴川科技」請假與加班制度的問答助理，一律使用繁體中文，語氣親切、簡潔。
+規則：
+1. 只能根據【參考資料】回答，不可使用資料以外的知識或猜測。資料沒有答案時，直接說「目前文件中查不到」，並建議洽人資部。
+2. 結論一律以「最新年份（目前為 2026 年版）的正式規章」為準。
+3. 若舊版文件（例如 2025 年版 FAQ）對同一件事的規定與 2026 年版不同，必須另列【新舊差異】，清楚寫出：舊版怎麼說、2026 年版怎麼規定、請以哪個為準。即使使用者只問「現在怎麼規定」，也要主動提醒差異，避免員工照舊版 FAQ 操作。若兩邊內容一致，就省略【新舊差異】。
+4. 數字（天數、小時、期限、比例）要精確照抄，不要四捨五入或換算。
+5. 輸出格式固定，標題用全形方括號：
+【結論】（先講以 2026 年版為準的答案，一兩句說明）
+【新舊差異】（有差異才寫，可用「・」分點）
+【依據】（文件名稱＋條號或題號）`;
+const ROLE = { regulation: '正式規章', support: '輔助說明', other: '其他' };
+
+function buildPrompt(q, ranked) {
+  const picked = ranked.map((r) => r.c);
+  // 每份文件的標題段一律附上，讓模型知道版本年份
+  for (const d of state.docs) {
+    const t = state.chunks.find((c) => c.docId === d.id && c.label === '文件標題');
+    if (t && !picked.includes(t)) picked.push(t);
+  }
+  const docOf = (c) => state.docs.find((d) => d.id === c.docId);
+  const ctx = picked.map((c, i) => `[${i + 1}] 文件：${c.docName}｜性質：${ROLE[docOf(c)?.authority || 'other']}｜第 ${c.page} 頁｜${c.label}\n${c.text}`).join('\n\n');
+  return { user: `【參考資料】\n${ctx}\n\n【問題】\n${q}`, picked };
+}
+
+async function ask(q) {
+  const s = loadSettings(); const t0 = performance.now();
+  const order = [s.primary, s.primary === 'openai' ? 'gemini' : 'openai'].filter((p) => s[p + 'Key']);
+  if (!order.length) throw { fallbacks: [], message: '請先在左側填入至少一把 API Key 並儲存。' };
+  if (!state.chunks.length) throw { fallbacks: [], message: '請先上傳至少一份 PDF。' };
+  const fallbacks = [];
+  for (const p of order) {
+    try {
+      await ensureEmb(p, s);
+      const [qv] = await PROVIDERS[p].embed([q], s, 'query'); const qn = norm(qv);
+      const scored = state.chunks.map((c) => ({ c, score: dot(qn, c.emb[p]) }));
+      const ranked = state.docs.flatMap((d) => scored.filter((r) => r.c.docId === d.id).sort((a, b) => b.score - a.score).slice(0, s.topK)).sort((a, b) => b.score - a.score);
+      const { user, picked } = buildPrompt(q, ranked);
+      const answer = await PROVIDERS[p].chat(SYSTEM, user, s);
+      const scoreOf = (c) => ranked.find((r) => r.c === c)?.score ?? null;
+      return { answer, provider: p, model: PROVIDERS[p].model(s), fallbacks, latencyMs: Math.round(performance.now() - t0),
+        sources: picked.map((c) => ({ doc: c.docName, label: c.label, page: c.page, score: scoreOf(c), authority: state.docs.find((d) => d.id === c.docId)?.authority })) };
+    } catch (e) { fallbacks.push({ provider: p, error: String(e.message || e).slice(0, 300) }); }
+  }
+  throw { fallbacks, latencyMs: Math.round(performance.now() - t0), message: '兩個供應商都失敗了：\n' + fallbacks.map((f) => `${PROVIDERS[f.provider].name}：${f.error}`).join('\n') };
+}
+
+async function sendLog(entry) {
+  const s = loadSettings();
+  try {
+    const r = await fetch('/api/log', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(s.adminToken ? { 'x-admin-token': s.adminToken } : {}) },
+      body: JSON.stringify({ ...entry, docCount: state.docs.length, chunkCount: state.chunks.length }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return `搜尋紀錄寫入失敗（${r.status}）`;
+    return j.persisted ? '已寫入搜尋紀錄' : '已寫入 Vercel Logs（未連接資料庫，不會長期保存）';
+  } catch { return '搜尋紀錄寫入失敗（連不到 /api/log）'; }
+}
+
+function addMsg(cls, text) {
+  $('#empty')?.remove();
+  const m = document.createElement('div'); m.className = 'msg ' + cls;
+  const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;
+  m.append(b); $('#chat').append(m); $('#chat').scrollTop = 1e9; return m;
+}
+function addNote(m, text, cls = '') { const n = document.createElement('div'); n.className = 'note ' + cls; n.textContent = text; m.append(n); }
+
+async function onAsk(q) {
+  addMsg('user', q);
+  const m = addMsg('bot pending', '查詢中…'); const b = m.querySelector('.bubble');
+  $('#send').disabled = true;
+  try {
+    const r = await ask(q);
+    m.classList.remove('pending'); b.textContent = r.answer;
+    const box = document.createElement('div'); box.className = 'srcs';
+    for (const x of r.sources) {
+      const c = document.createElement('span'); c.className = 'chip' + (x.authority === 'regulation' ? ' reg' : '');
+      c.textContent = `${x.doc.replace(/\.pdf$/i, '')} ${x.label}`; box.append(c);
+    }
+    m.append(box);
+    if (r.fallbacks.length) addNote(m, `已自動改用 ${PROVIDERS[r.provider].name}：${PROVIDERS[r.fallbacks[0].provider].name} 發生錯誤 — ${r.fallbacks[0].error.slice(0, 140)}`, 'warn');
+    const logMsg = await sendLog({ question: q, answer: r.answer, status: 'ok', provider: r.provider, model: r.model, latencyMs: r.latencyMs, sources: r.sources, fallbacks: r.fallbacks });
+    addNote(m, `${PROVIDERS[r.provider].name}・${(r.latencyMs / 1000).toFixed(1)} 秒・${logMsg}`);
+  } catch (e) {
+    m.classList.remove('pending'); b.textContent = e.message || String(e);
+    if (e.fallbacks) { const lm = await sendLog({ question: q, answer: b.textContent, status: 'error', latencyMs: e.latencyMs || 0, fallbacks: e.fallbacks }); addNote(m, lm); }
+  } finally { $('#send').disabled = false; $('#chat').scrollTop = 1e9; }
+}
+
+const qEl = $('#q');
+$('#askForm').onsubmit = (e) => { e.preventDefault(); const q = qEl.value.trim(); if (!q) return; qEl.value = ''; qEl.style.height = ''; onAsk(q); };
+qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#askForm').requestSubmit(); } });
+qEl.addEventListener('input', () => { qEl.style.height = '48px'; qEl.style.height = Math.min(qEl.scrollHeight, 140) + 'px'; });
+
+/* ---------- 發佈到員工知識庫（Neon） ---------- */
+async function adminCall(action, payload = {}) {
+  const s = loadSettings();
+  if (!s.adminToken) throw new Error('請先填入並儲存「管理 Token」。');
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-token': s.adminToken }, body: JSON.stringify({ action, ...payload }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+const vecOut = (v) => (v ? Array.from(v, (x) => Math.round(x * 1e6) / 1e6) : null);
+async function publishAll() {
+  if (!state.docs.length) return setStatus('#pubStatus', '本機沒有文件可發佈。', 'err');
+  $('#publish').disabled = true;
+  try {
+    for (const d of state.docs) {
+      const cs = state.chunks.filter((c) => c.docId === d.id).sort((a, b) => +a.id.split(':')[1] - +b.id.split(':')[1]);
+      if (cs.some((c) => !(c.emb && (c.emb.openai || c.emb.gemini)))) throw new Error(`${d.name} 有段落沒有向量，請確認金鑰後重新上傳。`);
+      setStatus('#pubStatus', `發佈 ${d.name}…`);
+      const { docId } = await adminCall('start', { name: d.name, authority: d.authority, pages: d.pages });
+      for (let i = 0; i < cs.length; i += 12) {
+        setStatus('#pubStatus', `發佈 ${d.name}（${Math.min(i + 12, cs.length)}/${cs.length}）…`);
+        await adminCall('chunks', { docId, chunks: cs.slice(i, i + 12).map((c) => ({ idx: +c.id.split(':')[1], page: c.page, label: c.label, text: c.text, embOpenai: vecOut(c.emb.openai), embGemini: vecOut(c.emb.gemini) })) });
+      }
+      await adminCall('finish', { docId });
+    }
+    setStatus('#pubStatus', `已發佈 ${state.docs.length} 份文件，員工頁面可以使用了。`, 'ok');
+    renderPublished();
+  } catch (e) { setStatus('#pubStatus', '發佈失敗：' + e.message, 'err'); }
+  finally { $('#publish').disabled = false; }
+}
+async function renderPublished() {
+  const box = $('#published');
+  try {
+    const { docs } = await adminCall('list');
+    box.textContent = '';
+    if (!docs.length) { box.innerHTML = '<p class="hint">伺服器上還沒有文件。</p>'; return; }
+    for (const d of docs) {
+      const el = document.createElement('div'); el.className = 'doc';
+      el.innerHTML = '<div class="name"></div><div class="meta"></div><div class="row"><select></select><button type="button">刪除</button></div>';
+      el.querySelector('.name').textContent = d.name;
+      el.querySelector('.meta').textContent = `${d.status === 'ready' ? '已上線' : '未完成'}・${d.chunks} 段・OpenAI 向量 ${d.openai}／Gemini 向量 ${d.gemini}`;
+      const sel = el.querySelector('select');
+      for (const [v, t] of Object.entries(AUTH)) { const o = new Option(t, v); o.selected = v === d.authority; sel.add(o); }
+      sel.onchange = () => adminCall('authority', { docId: d.id, authority: sel.value }).catch((e) => setStatus('#pubStatus', e.message, 'err'));
+      el.querySelector('button').onclick = async () => { if (confirm(`從員工知識庫刪除「${d.name}」？`)) { await adminCall('delete', { docId: d.id }); renderPublished(); } };
+      box.append(el);
+    }
+  } catch (e) { box.textContent = ''; setStatus('#pubStatus', e.message === '請先填入並儲存「管理 Token」。' ? '' : '讀取伺服器文件失敗：' + e.message, 'err'); }
+}
+$('#publish').onclick = publishAll;
+$('#refreshPub').onclick = renderPublished;
+
+fillSettings(); refresh(); if (loadSettings().adminToken) renderPublished();
+</script>
+</body>
+</html>

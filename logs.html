@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搜尋紀錄</title>
+<style>
+:root{--bg:#e9edf1;--surface:#fff;--ink:#14202b;--muted:#5d6b77;--line:#d3dbe2;--accent:#1c3d5a;--accent-ink:#fff;--err:#a8261f;--warn:#a8620f}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--surface:#18222b;--ink:#e6ecf1;--muted:#93a3b0;--line:#2a3743;--accent:#7fb2dc;--accent-ink:#0c1620;--err:#f08a82;--warn:#e8b261}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:19px;margin:0 0 14px}
+.bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+input{flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit}
+button{padding:8px 16px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:6px;cursor:pointer;font:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#msg{color:var(--muted);font-size:13px;margin:0 0 12px;white-space:pre-wrap}
+#msg.err{color:var(--err)}
+details{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+summary{padding:10px 14px;cursor:pointer;display:flex;gap:12px;align-items:baseline}
+summary .t{color:var(--muted);font-size:12.5px;flex:0 0 auto;font-variant-numeric:tabular-nums}
+summary .q{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+summary .p{flex:0 0 auto;font-size:12.5px;color:var(--muted)}
+summary .p.bad{color:var(--err)}
+.body{padding:4px 14px 14px;border-top:1px solid var(--line);font-size:14px}
+.body h3{font-size:12.5px;color:var(--muted);margin:12px 0 3px;font-weight:600}
+.body pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit}
+.fb{color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>搜尋紀錄</h1>
+  <div class="bar">
+    <input type="password" id="token" placeholder="管理 Token（Vercel 的 ADMIN_TOKEN）" autocomplete="off">
+    <button id="load" type="button">載入</button>
+  </div>
+  <p id="msg"></p>
+  <div id="list"></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const KEY = 'leave-rag.settings';
+const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+$('#token').value = get().adminToken || '';
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function section(parent, title, text, cls) { parent.append(el('h3', '', title)); const p = el('pre', cls, text); parent.append(p); }
+
+async function load() {
+  const token = $('#token').value.trim();
+  const s = get(); s.adminToken = token; localStorage.setItem(KEY, JSON.stringify(s));
+  $('#msg').className = ''; $('#msg').textContent = '載入中…'; $('#list').textContent = '';
+  try {
+    const r = await fetch('/api/logs', { headers: { 'x-admin-token': token } });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    $('#msg').textContent = `資料庫共 ${j.total} 筆，顯示最新 ${j.entries.length} 筆`;
+    for (const e of j.entries) {
+      const d = el('details'); const sm = el('summary');
+      sm.append(el('span', 't', new Date(e.ts).toLocaleString('zh-TW', { hour12: false })));
+      sm.append(el('span', 'p', e.source === 'employee' ? '員工' : '管理端測試'));
+      sm.append(el('span', 'q', e.question));
+      sm.append(el('span', 'p' + (e.status === 'error' ? ' bad' : ''), e.status === 'error' ? '失敗' : `${e.provider}・${(e.latencyMs / 1000).toFixed(1)}s`));
+      d.append(sm);
+      const b = el('div', 'body');
+      section(b, '問題', e.question);
+      section(b, '回答', e.answer);
+      if (e.model) section(b, '模型', e.model);
+      if (e.sources?.length) section(b, '引用段落', e.sources.map((x) => `${x.doc}｜${x.label}｜第 ${x.page} 頁${x.score != null ? '｜相似度 ' + x.score : ''}`).join('\n'));
+      if (e.fallbacks?.length) section(b, '備援紀錄', e.fallbacks.map((f) => `${f.provider}：${f.error}`).join('\n'), 'fb');
+      if (e.client) section(b, '使用者（IP 雜湊，無法還原）', e.client);
+      d.append(b); $('#list').append(d);
+    }
+  } catch (err) { $('#msg').className = 'err'; $('#msg').textContent = '無法載入：' + err.message; }
+}
+$('#load').onclick = load;
+if ($('#token').value) load();
+</script>
+</body>
+</html>
